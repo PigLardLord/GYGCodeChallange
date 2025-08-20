@@ -49,22 +49,26 @@ class ViewController: UIViewController {
     }
 
     func addReviewsViewController() {
-        let hostingController = UIHostingController(
-            rootView: ReviewsListView(
-                reviews: reviews,
-                lastRowHasAppeared: { [weak self] in
-                    self?.fetchReviews()
+        Task {
+            await MainActor.run {
+                let hostingController = UIHostingController(
+                    rootView: ReviewsListView(
+                        reviews: reviews,
+                        lastRowHasAppeared: { [weak self] in
+                            self?.fetchReviews()
+                        }
+                    )
+                )
+
+                addChild(hostingController)
+                if let view = viewIfLoaded {
+                    view.addSubview(hostingController.view)
+                    hostingController.view.frame = view.bounds
+                    hostingController.view.pinEdges(to: view)
                 }
-            )
-        )
 
-        addChild(hostingController)
-        if let view = viewIfLoaded {
-            view.addSubview(hostingController.view)
-            hostingController.view.frame = view.bounds
-            hostingController.view.pinEdges(to: view)
+                hostingController.didMove(toParent: self)
+            }
         }
-
-        hostingController.didMove(toParent: self)
     }
 }
