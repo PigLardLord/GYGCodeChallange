@@ -13,3 +13,17 @@ extension Sequence where Element: Hashable {
         return filter { set.insert($0).inserted }
     }
 }
+
+extension Array where Element: Hashable {
+    mutating func appemtUnique(_ newElement: Element) {
+        if !contains(newElement) {
+            append(newElement)
+        }
+    }
+    
+    mutating func appenduniquely(contentOf elements: [Element]) {
+        for element in elements {
+            appemtUnique(element)
+        }
+    }
+}
