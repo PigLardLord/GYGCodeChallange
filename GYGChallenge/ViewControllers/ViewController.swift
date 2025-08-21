@@ -5,45 +5,7 @@
 import UIKit
 import SwiftUI
 
-@MainActor
-final class ReviewsListViewModel: ObservableObject {
-    @Published var reviews: [Review]
-    
-    let activityId: Int
-    
-    var networkClient: NetworkClientProtocol
-    
-    init(reviews: [Review] = [], activityId: Int = 251502, networkClient: NetworkClientProtocol) {
-        self.reviews = reviews
-        self.activityId = activityId
-        self.networkClient = networkClient
-    }
-    
-    func fetchReviews() {
-        _ = networkClient.run(
-            URLRequest(url: EndPoints.activityReviews(activityId: activityId, offset: reviews.count).url)
-        ) { (result: Result<ReviewsResponse, NetworkError>) in
-            Task{ @MainActor in
-                switch result {
-                    case let.success(response):
-                        self.reviews.append(contentsOf: response.reviews)
-                        // Due to a bug in the API, duplicated reviews can be returned.
-                        // better implementing an extension of Array to append the elements uniquely
-                        self.reviews = self.reviews.uniqued()
-                    case let .failure(error):
-                        print(error)
-                }
-            }
-        }
-    }
-    
-    func loadMoreReviews(currentId: Int) {
-        if reviews.last?.id == currentId {
-            fetchReviews()
-        }
-    }
 
-}
 
 class ViewController: UIViewController {
     
@@ -56,7 +18,6 @@ class ViewController: UIViewController {
         addReviewsViewController()
     }
 
-    
     var networkClient: NetworkClient = {
         let networkClient = NetworkClient()
 
@@ -71,7 +32,10 @@ class ViewController: UIViewController {
         let hostingController = UIHostingController(
             rootView: ReviewsListView(
                 viewModel: ReviewsListViewModel(
-                    networkClient: networkClient
+                    activityId: activityId,
+                    repository: RemoteReviewRepository(
+                        networkClient: networkClient
+                    )
                 )
             )
         )
@@ -84,7 +48,5 @@ class ViewController: UIViewController {
         }
         
         hostingController.didMove(toParent: self)
-        
-        
     }
 }

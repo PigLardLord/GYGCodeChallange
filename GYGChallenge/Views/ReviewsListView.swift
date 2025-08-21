@@ -18,7 +18,7 @@ public struct ReviewsListView: View {
                 }
         }
         .task {
-            viewModel.fetchReviews()
+            await viewModel.fetchReviews()
         }
     }
 }
