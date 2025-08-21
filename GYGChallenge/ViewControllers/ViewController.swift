@@ -5,10 +5,58 @@
 import UIKit
 import SwiftUI
 
-class ViewController: UIViewController {
-    let activityId: Int = 251502
+@MainActor
+final class ReviewsListViewModel: ObservableObject {
+    @Published var reviews: [Review]
+    
+    let activityId: Int
+    
+    var networkClient: NetworkClientProtocol
+    
+    init(reviews: [Review] = [], activityId: Int = 251502, networkClient: NetworkClientProtocol) {
+        self.reviews = reviews
+        self.activityId = activityId
+        self.networkClient = networkClient
+    }
+    
+    func fetchReviews() {
+        _ = networkClient.run(
+            URLRequest(url: EndPoints.activityReviews(activityId: activityId, offset: reviews.count).url)
+        ) { (result: Result<ReviewsResponse, NetworkError>) in
+            Task{ @MainActor in
+                switch result {
+                    case let.success(response):
+                        self.reviews.append(contentsOf: response.reviews)
+                        // Due to a bug in the API, duplicated reviews can be returned.
+                        // better implementing an extension of Array to append the elements uniquely
+                        self.reviews = self.reviews.uniqued()
+                    case let .failure(error):
+                        print(error)
+                }
+            }
+        }
+    }
+    
+    func loadMoreReviews(currentId: Int) {
+        if reviews.last?.id == currentId {
+            fetchReviews()
+        }
+    }
 
-    var reviews: [Review] = []
+}
+
+class ViewController: UIViewController {
+    
+    let activityId: Int = 251502
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+
+        title = "Reviews for Activity ID \(activityId)"
+        addReviewsViewController()
+    }
+
+    
     var networkClient: NetworkClient = {
         let networkClient = NetworkClient()
 
@@ -18,57 +66,25 @@ class ViewController: UIViewController {
 
         return networkClient
     }()
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-
-        title = "Reviews for Activity ID \(activityId)"
-
-        fetchReviews()
-    }
-
-    func fetchReviews() {
-        let url = URL(
-            string: "https://travelers-api.getyourguide.com/activities/\(activityId)/reviews?offset=\(reviews.count)"
-        )!
-
-        _ = networkClient.run(
-            URLRequest(url: url)
-        ) { (result: Result<ReviewsResponse, NetworkError>) in
-            switch result {
-            case let.success(response):
-                self.reviews.append(contentsOf: response.reviews)
-                // Due to a bug in the API, duplicated reviews can be returned.
-                self.reviews = self.reviews.uniqued()
-            case let .failure(error):
-                print(error)
-            }
-
-            self.addReviewsViewController()
-        }
-    }
-
+    
     func addReviewsViewController() {
-        Task {
-            await MainActor.run {
-                let hostingController = UIHostingController(
-                    rootView: ReviewsListView(
-                        reviews: reviews,
-                        lastRowHasAppeared: { [weak self] in
-                            self?.fetchReviews()
-                        }
-                    )
+        let hostingController = UIHostingController(
+            rootView: ReviewsListView(
+                viewModel: ReviewsListViewModel(
+                    networkClient: networkClient
                 )
-
-                addChild(hostingController)
-                if let view = viewIfLoaded {
-                    view.addSubview(hostingController.view)
-                    hostingController.view.frame = view.bounds
-                    hostingController.view.pinEdges(to: view)
-                }
-
-                hostingController.didMove(toParent: self)
-            }
+            )
+        )
+        
+        addChild(hostingController)
+        if let view = viewIfLoaded {
+            view.addSubview(hostingController.view)
+            hostingController.view.frame = view.bounds
+            hostingController.view.pinEdges(to: view)
         }
+        
+        hostingController.didMove(toParent: self)
+        
+        
     }
 }

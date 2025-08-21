@@ -8,19 +8,17 @@
 import SwiftUI
 
 public struct ReviewsListView: View {
-    var reviews: [Review]
-
-    let lastRowHasAppeared: () -> Void
+    @ObservedObject var viewModel: ReviewsListViewModel
 
     public var body: some View {
-        List(reviews, id: \.id) { review in
+        List(viewModel.reviews, id: \.id) { review in
             ReviewView(review: review)
                 .onAppear {
-                    // If it's the last row, execute the block.
-                    if reviews.last?.id == review.id {
-                        lastRowHasAppeared()
-                    }
+                    viewModel.loadMoreReviews(currentId: review.id)
                 }
+        }
+        .task {
+            viewModel.fetchReviews()
         }
     }
 }
