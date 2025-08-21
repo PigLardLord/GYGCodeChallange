@@ -9,7 +9,7 @@ struct AuthorView: View {
     let reviewID: Int
 
     private let reviewLabel: String
-    private let authorImage: UIImage?
+    private var authorImageUrl: URL? = nil
 
     init(authorInfo: AuthorInfo?, reviewID: Int) {
         self.authorInfo = authorInfo
@@ -20,23 +20,21 @@ struct AuthorView: View {
             reviewedByContentText = "\(reviewedByContentText) - \(country)"
         }
         self.reviewLabel = reviewedByContentText
-
-        if
-            let photo = authorInfo?.photo(reviewID: reviewID),
-            let data = try? Data(contentsOf: URL(string: photo)!)
-        {
-            self.authorImage = UIImage(data: data)
-        } else {
-            self.authorImage = nil
+        if let photoUrlString = authorInfo?.photo(reviewID: reviewID) {
+            authorImageUrl =  URL(string: photoUrlString)
         }
     }
 
     var body: some View {
         HStack(spacing: 10) {
-            if let authorImage {
-                Image(uiImage: authorImage)
-                    .resizable()
-                    .frame(width: 44, height: 44)
+            if let authorImageUrl {
+                AsyncImage(url: authorImageUrl) { image in
+                    image.resizable()
+                } placeholder: {
+                    //TODO: - ask the ui to provide a placeholder or go for an sfsymbol one
+                    EmptyView()
+                }
+                .frame(width: 44, height: 44)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("reviewed by")
