@@ -12,6 +12,8 @@ enum NetworkError: Error, Equatable {
     case timeout
     case underlying(_ error: NSError)
     case unknown
+    case invalidResponseFormat
+    case httpError(Int)
 }
 
 protocol NetworkTask {
@@ -30,10 +32,18 @@ protocol NetworkClientProtocol {
     ) -> NetworkTask
 }
 
+protocol AsyncNetworkClientProtocol {
+    func run<ResponseBody: Decodable>(_ request: URLRequest) async throws -> ResponseBody
+}
+
 protocol URLSessionProtocol {
     func dataTask(
         with request: URLRequest,
-        completionHandler: @escaping (Data?, URLResponse?, Error?) -> Void
+        completionHandler: @Sendable @escaping (
+            Data?,
+            URLResponse?,
+            Error?
+        ) -> Void
     ) -> URLSessionDataTask
 }
 
@@ -48,8 +58,9 @@ class NetworkClient: NetworkClientProtocol {
         _ request: URLRequest,
         completion: @escaping (Result<ResponseBody, NetworkError>) -> Void
     ) -> NetworkTask {
+        #if DEBUG
         print("\nHTTP Request: \(request.debugDescription)")
-
+        #endif
         let task = urlSession.dataTask(with: request) { (data, response, error) in
             guard
                 let _ = (response as? HTTPURLResponse)?.statusCode
@@ -60,9 +71,11 @@ class NetworkClient: NetworkClientProtocol {
 
             do {
                 if let data = data {
+                    #if DEBUG
                     data.prettyPrintedJSONString.map {
                         print("\nHTTP Response: \($0)")
                     }
+                    #endif
                     let decodedResponse = try self.jsonDecoder.decode(
                         ResponseBody.self,
                         from: data
@@ -81,13 +94,35 @@ class NetworkClient: NetworkClientProtocol {
     }
 }
 
+extension NetworkClient: AsyncNetworkClientProtocol {
+    func run<ResponseBody: Decodable>(_ request: URLRequest) async throws -> ResponseBody {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        #if DEBUG
+        //TODO: -  replace this printing with a proper log with log level
+        print("\nHTTP Request: \(request.debugDescription)")
+        data.prettyPrintedJSONString.map {
+            print("\nHTTP Response: \($0)")
+        }
+        #endif
+        guard let response = response as? HTTPURLResponse else {
+            throw NetworkError.invalidResponseFormat
+        }
+        
+        guard (200..<300).contains(response.statusCode) else {
+            throw NetworkError.httpError(response.statusCode)
+        }
+        
+        return try jsonDecoder.decode(ResponseBody.self, from: data)
+    }
+}
+
 private extension Data {
     var prettyPrintedJSONString: String? {
         guard
             let jsonObject = try? JSONSerialization.jsonObject(with: self, options: []) as? [String: Any],
             let data = try? JSONSerialization.data(withJSONObject: jsonObject, options: [.prettyPrinted])
         else {
-            return nil
+            return "<invalid json string>"
         }
 
         return String(data: data, encoding: .utf8)
