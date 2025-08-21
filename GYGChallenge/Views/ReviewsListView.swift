@@ -13,7 +13,7 @@ public struct ReviewsListView: View {
     let lastRowHasAppeared: () -> Void
 
     public var body: some View {
-        List(reviews, id: \.activityId) { review in
+        List(reviews, id: \.id) { review in
             ReviewView(review: review)
                 .onAppear {
                     // If it's the last row, execute the block.
