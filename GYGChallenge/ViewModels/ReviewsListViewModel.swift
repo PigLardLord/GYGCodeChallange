@@ -7,37 +7,46 @@ import Foundation
 
 @MainActor
 final class ReviewsListViewModel: ObservableObject {
+    //MARK: - observables
     @Published var reviews: [Review]
     @Published var isLoading = false
     @Published var errorMessage: String?
     
-    var lastOffset = 0
+    //MARK: - private variables
+    private var totalReviewsCount: Int?
+    private var lastOffset = 0
+    private let activityId: Int
+    private var repository: ReviewRepository
+    
+    //MARK: - Computed properties
+    var hasMore: Bool {
+        guard let totalReviewsCount else {return true}
+        return reviews.count < totalReviewsCount
+    }
     
     var hasError: Bool {
         get { errorMessage != nil   }
         set { errorMessage = nil }
     }
     
-    let activityId: Int
-    
-    var repository: ReviewRepository
-    
+    //MARK: - initilaizers
     init(reviews: [Review] = [], activityId: Int, repository: ReviewRepository) {
         self.reviews = reviews
         self.activityId = activityId
         self.repository = repository
     }
     
+    //MARK: - actions
     func fetchReviews() async {
-        guard !isLoading else { return }
+        guard !isLoading, hasMore else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            let remoteReviews = try await repository.getReviews(
+            let (remoteReviews, total) = try await repository.getReviews(
                 for: activityId,
                 offset: lastOffset
             )
-            
+            totalReviewsCount = total
             self.reviews.appenduniquely(contentOf: remoteReviews)
             lastOffset = reviews.count
             
