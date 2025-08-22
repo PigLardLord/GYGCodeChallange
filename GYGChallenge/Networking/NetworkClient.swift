@@ -24,15 +24,15 @@ protocol NetworkTask {
 
 extension URLSessionTask: NetworkTask { }
 
+
 protocol NetworkClientProtocol {
     @discardableResult
+    @available(*, deprecated, message: "Use async/await instead. e.g., run<ResponseBody: Decodable>(_:) async throws -> ResponseBody")
     func run<ResponseBody: Decodable>(
         _ request: URLRequest,
         completion: @escaping (Result<ResponseBody, NetworkError>) -> Void
     ) -> NetworkTask
-}
-
-protocol AsyncNetworkClientProtocol {
+    
     func run<ResponseBody: Decodable>(_ request: URLRequest) async throws -> ResponseBody
 }
 
@@ -45,65 +45,68 @@ protocol URLSessionProtocol {
             Error?
         ) -> Void
     ) -> URLSessionDataTask
+    
+    func data(for request: URLRequest, delegate: (any URLSessionTaskDelegate)?) async throws -> (Data, URLResponse)
 }
 
 extension URLSession: URLSessionProtocol {}
 
 class NetworkClient: NetworkClientProtocol {
-    var jsonDecoder = JSONDecoder()
-    var urlSession: URLSessionProtocol = URLSession.shared
-
+    var jsonDecoder: JSONDecoder
+    var urlSession: URLSessionProtocol
+    
+    init(
+        jsonDecoder: JSONDecoder,
+        urlSession: URLSessionProtocol = URLSession.shared
+    ) {
+        self.jsonDecoder = jsonDecoder
+        self.urlSession = urlSession
+    }
+    
     @discardableResult
     func run<ResponseBody: Decodable>(
         _ request: URLRequest,
         completion: @escaping (Result<ResponseBody, NetworkError>) -> Void
     ) -> NetworkTask {
-        #if DEBUG
-        print("\nHTTP Request: \(request.debugDescription)")
-        #endif
-        let task = urlSession.dataTask(with: request) { (data, response, error) in
-            guard
-                let _ = (response as? HTTPURLResponse)?.statusCode
-            else {
-                completion(.failure(.unknown))
-                return
-            }
 
+        debugPrint("\nHTTP Request: \(request.debugDescription)")
+
+        let task = urlSession.dataTask(with: request) { [weak self] (data, response, error) in
+            guard let self = self else { return }
             do {
-                if let data = data {
-                    #if DEBUG
-                    data.prettyPrintedJSONString.map {
-                        print("\nHTTP Response: \($0)")
-                    }
-                    #endif
-                    let decodedResponse = try self.jsonDecoder.decode(
-                        ResponseBody.self,
-                        from: data
-                    )
-                    completion(.success(decodedResponse))
-                } else {
-                    completion(.failure(.noData))
-                }
-            } catch let error {
+                if let error = error as NSError? { throw error}
+                let decodedResponse: ResponseBody = try self.mapData(data, response: response)
+                completion(.success(decodedResponse))
+            }catch let error as NetworkError {
+                completion(.failure(error))
+            } catch {
                 completion(.failure(.underlying(error as NSError)))
             }
         }
+        
         task.resume()
-
+        
         return task
     }
-}
-
-extension NetworkClient: AsyncNetworkClientProtocol {
+    
     func run<ResponseBody: Decodable>(_ request: URLRequest) async throws -> ResponseBody {
         let (data, response) = try await URLSession.shared.data(for: request)
-        #if DEBUG
-        //TODO: -  replace this printing with a proper log with log level
-        print("\nHTTP Request: \(request.debugDescription)")
+
+        debugPrint("\nHTTP Request: \(request.debugDescription)")
         data.prettyPrintedJSONString.map {
-            print("\nHTTP Response: \($0)")
+            debugPrint("\nHTTP Response: \($0)")
         }
-        #endif
+        
+        return try mapData(data, response: response)
+        
+    }
+    
+    private func mapData<ResponseBody: Decodable>(_ data: Data?, response: URLResponse?) throws -> ResponseBody {
+        
+        guard let data else {
+            throw NetworkError.noData
+        }
+
         guard let response = response as? HTTPURLResponse else {
             throw NetworkError.invalidResponseFormat
         }
@@ -127,4 +130,11 @@ private extension Data {
 
         return String(data: data, encoding: .utf8)
     }
+}
+
+private func debugPrint(_ message: String) {
+#if DEBUG
+    //TODO: -  replace this printing with a proper log with log level
+    print(message)
+#endif
 }

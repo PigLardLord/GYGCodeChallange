@@ -10,9 +10,9 @@ protocol ReviewRepository {
 }
 
 final class RemoteReviewRepository: ReviewRepository {
-    let networkClient: AsyncNetworkClientProtocol
+    let networkClient: NetworkClientProtocol
     
-    init(networkClient: AsyncNetworkClientProtocol) {
+    init(networkClient: NetworkClientProtocol) {
         self.networkClient = networkClient
     }
     

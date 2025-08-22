@@ -19,13 +19,10 @@ class ViewController: UIViewController {
     }
 
     var networkClient: NetworkClient = {
-        let networkClient = NetworkClient()
-
         let jsonDecoder = JSONDecoder()
         jsonDecoder.dateDecodingStrategy = .iso8601
-        networkClient.jsonDecoder = jsonDecoder
 
-        return networkClient
+        return NetworkClient(jsonDecoder: jsonDecoder)
     }()
     
     func addReviewsViewController() {
