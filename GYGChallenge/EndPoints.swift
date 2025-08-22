@@ -9,13 +9,18 @@ fileprivate let baseurl = "https://travelers-api.getyourguide.com/"
 
 enum EndPoints {
     case activityReviews(activityId: Int, offset: Int)
+    case photo(reviewID: Int)
      
-    var url: URL {
-         switch self {
-             case .activityReviews(activityId: let activityId, offset: let offset):
-                 return URL(
-                    string: "\(baseurl)activities/\(activityId)/reviews?offset=\(offset)"
-                 )!
+    var stringUrl: String {
+        switch self {
+            case .activityReviews(activityId: let activityId, offset: let offset):
+                return "\(baseurl)activities/\(activityId)/reviews?offset=\(offset)"
+            case .photo(reviewID: let reviewID):
+                return "https://picsum.photos/300/300?lock=\(reviewID)"
          }
      }
+    
+    var url: URL {
+        return URL(string: stringUrl)!
+    }
 }
