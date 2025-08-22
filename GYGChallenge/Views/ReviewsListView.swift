@@ -9,16 +9,32 @@ import SwiftUI
 
 public struct ReviewsListView: View {
     @ObservedObject var viewModel: ReviewsListViewModel
-
+    
     public var body: some View {
-        List(viewModel.reviews, id: \.id) { review in
-            ReviewView(review: review)
-                .onAppear {
-                    viewModel.loadMoreReviews(currentId: review.id)
-                }
+        List {
+            ForEach(viewModel.reviews, id: \.id) { review in
+                ReviewView(review: review)
+            }
+            HStack{
+                Spacer()
+                ProgressView()
+                Spacer()
+            }
+            .task(id: viewModel.lastOffset) {
+                await viewModel.fetchReviews()
+            }
         }
-        .task {
-            await viewModel.fetchReviews()
+        .alert("Error", isPresented: $viewModel.hasError) {
+            Button(role: .cancel) {
+                // Handle the deletion.
+            } label: {
+                Text(viewModel.errorMessage ?? "A generic error occurrewd")
+            }
+            Button("Retry") {
+                Task{
+                    await viewModel.fetchReviews()
+                }
+            }
         }
     }
 }

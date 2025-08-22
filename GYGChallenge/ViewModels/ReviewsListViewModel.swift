@@ -8,6 +8,15 @@ import Foundation
 @MainActor
 final class ReviewsListViewModel: ObservableObject {
     @Published var reviews: [Review]
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    
+    var lastOffset = 0
+    
+    var hasError: Bool {
+        get { errorMessage != nil   }
+        set { errorMessage = nil }
+    }
     
     let activityId: Int
     
@@ -20,27 +29,25 @@ final class ReviewsListViewModel: ObservableObject {
     }
     
     func fetchReviews() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
         do {
             let remoteReviews = try await repository.getReviews(
                 for: activityId,
-                offset: reviews.count
+                offset: lastOffset
             )
             
             self.reviews.appenduniquely(contentOf: remoteReviews)
+            lastOffset = reviews.count
             
+        } catch is CancellationError {
+            //ignore the cancellations
+        } catch let error as URLError where error.code == .cancelled {
+            // Do nothing
         } catch {
             print("FetchReviews error:\(error)")
-            //TODO: - handle error here
+            errorMessage = error.localizedDescription
         }
     }
-    
-    func loadMoreReviews(currentId: Int) {
-        if reviews.last?.id == currentId {
-            Task {
-                await fetchReviews()
-            }
-            
-        }
-    }
-
 }
