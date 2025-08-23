@@ -8,33 +8,31 @@ import SwiftUI
 
 
 class ViewController: UIViewController {
+    private let viewModel: ReviewsListViewModel
     
-    let activityId: Int = 251502
+    init?(
+        coder: NSCoder,
+        viewModel: ReviewsListViewModel,
+        activityId : Int = 251502
+    ) {
+        self.viewModel = viewModel
+        super.init(coder: coder)
+        title = "Reviews for Activity ID \(activityId)"
+    }
+    
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("use init?(coder: NSCoder,viewModel: ,activityId: Int) instead")
+    }
     
     override func viewDidLoad() {
         super.viewDidLoad()
-
-        title = "Reviews for Activity ID \(activityId)"
         addReviewsViewController()
     }
-
-    var networkClient: NetworkClient = {
-        let jsonDecoder = JSONDecoder()
-        jsonDecoder.dateDecodingStrategy = .iso8601
-
-        return NetworkClient(jsonDecoder: jsonDecoder)
-    }()
     
     func addReviewsViewController() {
         let hostingController = UIHostingController(
-            rootView: ReviewsListView(
-                viewModel: ReviewsListViewModel(
-                    activityId: activityId,
-                    repository: RemoteReviewRepository(
-                        networkClient: networkClient
-                    )
-                )
-            )
+            rootView: ReviewsListView(viewModel: viewModel)
         )
         
         addChild(hostingController)
