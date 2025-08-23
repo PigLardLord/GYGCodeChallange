@@ -5,11 +5,13 @@
 
 import Foundation
 
+struct ReviewPage {
+    let reviews: [Review]
+    let total: Int
+}
+
 protocol ReviewRepository {
-    func getReviews(for activityId: Int, offset: Int) async throws -> (
-        reviews: [Review],
-        totalAmount: Int
-    )
+    func getReviews(for activityId: Int, offset: Int) async throws -> ReviewPage
 }
 
 final class RemoteReviewRepository: ReviewRepository {
@@ -19,12 +21,9 @@ final class RemoteReviewRepository: ReviewRepository {
         self.networkClient = networkClient
     }
     
-    func getReviews(for activityId: Int, offset: Int) async throws -> (
-        reviews: [Review],
-        totalAmount: Int
-    ) {
+    func getReviews(for activityId: Int, offset: Int) async throws -> ReviewPage {
         let reviewsEndpoint = EndPoints.activityReviews(activityId: activityId, offset: offset).url
         let responseBody: ReviewsResponse = try await self.networkClient.run(URLRequest(url: reviewsEndpoint))
-        return (responseBody.reviews, responseBody.totalCount)
+        return ReviewPage(reviews: responseBody.reviews, total: responseBody.totalCount)
     }
 }

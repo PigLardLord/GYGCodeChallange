@@ -8,15 +8,15 @@ import Foundation
 @MainActor
 final class ReviewsListViewModel: ObservableObject {
     //MARK: - observables
-    @Published var reviews: [Review]
-    @Published var isLoading = false
-    @Published var errorMessage: String?
+    @Published private(set) var reviews: [Review]
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
     
     //MARK: - private variables
     private var totalReviewsCount: Int?
-    private var lastOffset = 0
+    private(set) var lastOffset = 0
     private let activityId: Int
-    private var repository: ReviewRepository
+    private let repository: ReviewRepository
     
     //MARK: - Computed properties
     var hasMore: Bool {
@@ -42,21 +42,21 @@ final class ReviewsListViewModel: ObservableObject {
         isLoading = true
         defer { isLoading = false }
         do {
-            let (remoteReviews, total) = try await repository.getReviews(
-                for: activityId,
-                offset: lastOffset
-            )
-            totalReviewsCount = total
-            self.reviews.appenduniquely(contentOf: remoteReviews)
-            lastOffset = reviews.count
-            
-        } catch is CancellationError {
-            //ignore the cancellations
-        } catch let error as URLError where error.code == .cancelled {
-            // Do nothing
+            try await tryIgnoringCancellation {
+                let reviewPage = try await repository.getReviews(for: activityId, offset: lastOffset )
+                totalReviewsCount = reviewPage.total
+                self.reviews.appendUnique(contentOf: reviewPage.reviews)
+                lastOffset += reviewPage.reviews.count
+            }
         } catch {
             print("FetchReviews error:\(error)")
             errorMessage = error.localizedDescription
         }
+    }
+    
+    private func tryIgnoringCancellation(_ action: () async throws -> Void ) async rethrows {
+        do { try await action() }
+        catch is CancellationError { } // ignore the cancellation
+        catch let error as URLError where error.code == .cancelled { } // ignore the cancellation
     }
 }

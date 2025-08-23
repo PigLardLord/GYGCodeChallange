@@ -15,15 +15,15 @@ extension Sequence where Element: Hashable {
 }
 
 extension Array where Element: Hashable {
-    mutating func appemtUnique(_ newElement: Element) {
+    mutating func appendUnique(_ newElement: Element) {
         if !contains(newElement) {
             append(newElement)
         }
     }
     
-    mutating func appenduniquely(contentOf elements: [Element]) {
+    mutating func appendUnique(contentOf elements: [Element]) {
         for element in elements {
-            appemtUnique(element)
+            appendUnique(element)
         }
     }
 }
