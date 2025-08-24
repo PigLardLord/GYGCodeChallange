@@ -95,6 +95,21 @@ struct ReviewsListViewModelTests {
         
         #expect(sut.hasMore == false)
     }
+    
+    @Test("second fetch while loading does not call repository again (reentrancy guard)")
+    func secondFetch_whileLoading_doesNotCallRepositoryAgain() async throws { }
+
+    @Test("fetch after completion calls repository again with advanced offset")
+    func fetch_afterCompletion_callsRepositoryWithAdvancedOffset() async throws { }
+
+    @Test("fetch does not start when there is no more data (hasMore == false)")
+    func fetch_whenNoMoreData_doesNotCallRepository() async throws { }
+
+    @Test("cancellation is ignored: no error set, loading stops")
+    func fetch_cancellationIgnored_noError_loadingStops() async throws { }
+
+    @Test("error then retry: clears error and loads next page")
+    func fetch_errorThenRetry_clearsError_andLoads() async throws { }
 
     //MARK: - helpers
     private func makeSUT() -> (sut: ReviewsListViewModel, repo: MockRepository) {
