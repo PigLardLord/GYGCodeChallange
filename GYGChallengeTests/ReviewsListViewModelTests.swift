@@ -23,14 +23,9 @@ struct ReviewsListViewModelTests {
         let (sut, repo) = makeSUT()
         let page = ReviewPage(reviews: [], total: 0)
          
-        let task = Task{ await sut.fetchReviews() }
-        await repo.waitUntilGetIsCalled()
-        
-        #expect(sut.isLoading == true)
-        await #expect(repo.getIsCalled == true)
-        
-        await repo.resumeWith(page: page)
-        await task.value
+        await runFetch(sut, repo) {
+            await repo.resumeWith(page: page)
+        }
             
         #expect(sut.isLoading == false)
     }
@@ -40,14 +35,9 @@ struct ReviewsListViewModelTests {
         let (sut, repo) = makeSUT()
         let error = NetworkError.notFound
          
-        let task = Task{ await sut.fetchReviews() }
-        await repo.waitUntilGetIsCalled()
-        
-        #expect(sut.isLoading == true)
-        await #expect(repo.getIsCalled == true)
-        
-        await repo.resumeWith(error: error)
-        await task.value
+        await runFetch(sut, repo) {
+            await repo.resumeWith(error: error)
+        }
             
         #expect(sut.isLoading == false)
         #expect(sut.hasError == true)
@@ -57,12 +47,11 @@ struct ReviewsListViewModelTests {
     func fetchReviews_appendsUnique_preservesOrder() async throws {
         let (sut, repo) = makeSUT()
         let reviews: [Review] = [.unique(1), .unique(2), .unique(3)]
+        let page = ReviewPage(reviews: reviews, total: 100)
 
-        let task = Task{ await sut.fetchReviews() }
-        await repo.waitUntilGetIsCalled()
-        
-        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 100))
-        await task.value
+        await runFetch(sut, repo) {
+            await repo.resumeWith(page: page)
+        }
         
         #expect(sut.reviews.map{$0.id} == [1,2,3])
     }
@@ -71,12 +60,11 @@ struct ReviewsListViewModelTests {
     func fetchReviews_advancesOffsetByServerCount_evenWithDuplicates() async throws {
         let (sut, repo) = makeSUT()
         let reviews: [Review] = [.unique(1), .unique(2), .unique(2)]
-
-        let task = Task{ await sut.fetchReviews() }
-        await repo.waitUntilGetIsCalled()
+        let page = ReviewPage(reviews: reviews, total: 100)
         
-        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 100))
-        await task.value
+        await runFetch(sut, repo) {
+            await repo.resumeWith(page: page)
+        }
         
         #expect(sut.reviews.map{$0.id} == [1,2])
         #expect(sut.lastOffset == 3)
@@ -86,12 +74,11 @@ struct ReviewsListViewModelTests {
     func hasMore_true_whenTotalGreaterThanCount() async throws {
         let (sut, repo) = makeSUT()
         let reviews: [Review] = [.unique(1), .unique(2), .unique(3)]
+        let page = ReviewPage(reviews: reviews, total: 100)
 
-        let task = Task{ await sut.fetchReviews() }
-        await repo.waitUntilGetIsCalled()
-        
-        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 100))
-        await task.value
+        await runFetch(sut, repo) {
+            await repo.resumeWith(page: page)
+        }
         
         #expect(sut.hasMore == true)
     }
@@ -100,12 +87,11 @@ struct ReviewsListViewModelTests {
     func hasMore_false_whenTotalEqualsCount() async throws {
         let (sut, repo) = makeSUT()
         let reviews: [Review] = [.unique(1), .unique(2), .unique(3)]
+        let page = ReviewPage(reviews: reviews, total: 3)
 
-        let task = Task{ await sut.fetchReviews() }
-        await repo.waitUntilGetIsCalled()
-        
-        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 3))
-        await task.value
+        await runFetch(sut, repo) {
+            await repo.resumeWith(page: page)
+        }
         
         #expect(sut.hasMore == false)
     }
@@ -115,6 +101,18 @@ struct ReviewsListViewModelTests {
         let repo = MockRepository()
         let sut = ReviewsListViewModel(activityId: 00, repository: repo)
         return (sut, repo)
+    }
+    
+    
+    private func runFetch(_ sut: ReviewsListViewModel, _ repo: MockRepository, resumingAction: () async -> Void) async {
+        let task = Task{ await sut.fetchReviews() }
+        await repo.waitUntilGetIsCalled()
+        
+        #expect(sut.isLoading == true)
+        await #expect(repo.getIsCalled == true)
+        
+        await resumingAction()
+        await task.value
     }
     
 }
