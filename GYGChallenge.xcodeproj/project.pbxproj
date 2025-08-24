@@ -44,19 +44,12 @@
 			);
 			target = EDBD760126CFF31B000B7C37 /* GYGChallengeTests */;
 		};
-		23AE92C12E55CAD400A86F6E /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				GYGChallengeUITests.swift,
-			);
-			target = EDBD760C26CFF31C000B7C37 /* GYGChallengeUITests */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		23AE92A62E55CAC900A86F6E /* GYGChallenge */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (23AE92B72E55CAC900A86F6E /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = GYGChallenge; sourceTree = "<group>"; };
 		23AE92BA2E55CAD100A86F6E /* GYGChallengeTests */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (23AE92BC2E55CAD100A86F6E /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = GYGChallengeTests; sourceTree = "<group>"; };
-		23AE92BF2E55CAD400A86F6E /* GYGChallengeUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (23AE92C12E55CAD400A86F6E /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = GYGChallengeUITests; sourceTree = "<group>"; };
+		23AE92BF2E55CAD400A86F6E /* GYGChallengeUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = GYGChallengeUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
