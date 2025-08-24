@@ -15,7 +15,7 @@ protocol ReviewRepository {
 }
 
 final class RemoteReviewRepository: ReviewRepository {
-    let networkClient: NetworkClientProtocol
+    private let networkClient: NetworkClientProtocol
     
     init(networkClient: NetworkClientProtocol) {
         self.networkClient = networkClient
