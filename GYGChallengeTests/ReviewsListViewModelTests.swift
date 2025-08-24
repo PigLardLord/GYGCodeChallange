@@ -16,7 +16,7 @@ struct ReviewsListViewModelTests {
         let repo = MockRepository()
         let _ = ReviewsListViewModel(activityId: 00, repository: repo)
         
-        #expect(repo.getIsCalled == false)
+        await #expect(repo.getIsCalled == false)
     }
     
     @Test("ReviewsListViewModel set properly isLoading")
@@ -29,9 +29,9 @@ struct ReviewsListViewModelTests {
         await repo.waitUntilGetIsCalled()
         
         #expect(sut.isLoading == true)
-        #expect(repo.getIsCalled == true)
+        await #expect(repo.getIsCalled == true)
         
-        repo.resumeWith(page: page)
+        await repo.resumeWith(page: page)
         await task.value
             
         #expect(sut.isLoading == false)
@@ -47,9 +47,9 @@ struct ReviewsListViewModelTests {
         await repo.waitUntilGetIsCalled()
         
         #expect(sut.isLoading == true)
-        #expect(repo.getIsCalled == true)
+        await #expect(repo.getIsCalled == true)
         
-        repo.resumeWith(error: error)
+        await repo.resumeWith(error: error)
         await task.value
             
         #expect(sut.isLoading == false)
@@ -58,7 +58,7 @@ struct ReviewsListViewModelTests {
 }
 
 
-class MockRepository: ReviewRepository {
+actor MockRepository: ReviewRepository {
     var getIsCalled = false
     private var continuation: CheckedContinuation<ReviewPage, Error>?
     private var getContinuation: CheckedContinuation<Void, Never>?
