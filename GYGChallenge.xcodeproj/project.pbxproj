@@ -40,7 +40,7 @@
 		23AE92BC2E55CAD100A86F6E /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				GYGChallengeTests.swift,
+				ReviewsListViewModelTests.swift,
 			);
 			target = EDBD760126CFF31B000B7C37 /* GYGChallengeTests */;
 		};
