@@ -31,7 +31,7 @@ protocol NetworkClientProtocol {
     func run<ResponseBody: Decodable>(
         _ request: URLRequest,
         completion: @escaping (Result<ResponseBody, NetworkError>) -> Void
-    ) -> NetworkTask
+    ) async -> NetworkTask
     
     func run<ResponseBody: Decodable>(_ request: URLRequest) async throws -> ResponseBody
 }
@@ -43,7 +43,7 @@ protocol URLSessionProtocol {
             Data?,
             URLResponse?,
             Error?
-        ) -> Void
+        )  -> Void
     ) -> URLSessionDataTask
     
     func data(for request: URLRequest, delegate: (any URLSessionTaskDelegate)?) async throws -> (Data, URLResponse)
@@ -51,7 +51,7 @@ protocol URLSessionProtocol {
 
 extension URLSession: URLSessionProtocol {}
 
-class NetworkClient: NetworkClientProtocol {
+actor NetworkClient: NetworkClientProtocol {
     var jsonDecoder: JSONDecoder
     var urlSession: URLSessionProtocol
     
@@ -71,11 +71,11 @@ class NetworkClient: NetworkClientProtocol {
 
         debugPrint("\nHTTP Request: \(request.debugDescription)")
 
-        let task = urlSession.dataTask(with: request) { [weak self] (data, response, error) in
+        let task = urlSession.dataTask(with: request) { [weak self, jsonDecoder] (data, response, error) in
             guard let self = self else { return }
             do {
                 if let error = error as NSError? { throw error}
-                let decodedResponse: ResponseBody = try self.mapData(data, response: response)
+                let decodedResponse: ResponseBody = try Self.mapData(data, response: response, with: jsonDecoder)
                 completion(.success(decodedResponse))
             }catch let error as NetworkError {
                 completion(.failure(error))
@@ -97,11 +97,11 @@ class NetworkClient: NetworkClientProtocol {
             debugPrint("\nHTTP Response: \($0)")
         }
         
-        return try mapData(data, response: response)
+        return try Self.mapData(data, response: response, with: jsonDecoder)
         
     }
     
-    private func mapData<ResponseBody: Decodable>(_ data: Data?, response: URLResponse?) throws -> ResponseBody {
+    private static func mapData<ResponseBody: Decodable>(_ data: Data?, response: URLResponse?, with decoder: JSONDecoder) throws -> ResponseBody {
         
         guard let data else {
             throw NetworkError.noData
@@ -115,7 +115,7 @@ class NetworkClient: NetworkClientProtocol {
             throw NetworkError.httpError(response.statusCode)
         }
         
-        return try jsonDecoder.decode(ResponseBody.self, from: data)
+        return try decoder.decode(ResponseBody.self, from: data)
     }
 }
 
