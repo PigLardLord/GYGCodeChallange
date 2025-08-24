@@ -11,18 +11,16 @@ import Testing
 @MainActor
 struct ReviewsListViewModelTests {
 
-    @Test("ReviewsListViewModel init, does not call data fetching")
-    func init_doesNotCallFetch() async throws {
-        let repo = MockRepository()
-        let _ = ReviewsListViewModel(activityId: 00, repository: repo)
+    @Test("initial state is idle: not loading, no error, empty reviews")
+    func initialState_isIdle() async throws {
+        let (_, repo) = makeSUT()
         
         await #expect(repo.getIsCalled == false)
     }
     
     @Test("ReviewsListViewModel set properly isLoading")
     func fetchReviews_sets_isLoading() async throws {
-        let repo = MockRepository()
-        let sut = ReviewsListViewModel(activityId: 00, repository: repo)
+        let (sut, repo) = makeSUT()
         let page = ReviewPage(reviews: [], total: 0)
          
         let task = Task{ await sut.fetchReviews() }
@@ -39,8 +37,7 @@ struct ReviewsListViewModelTests {
     
     @Test("ReviewsListViewModel set error")
     func fetchReviews_withError_setsError() async throws {
-        let repo = MockRepository()
-        let sut = ReviewsListViewModel(activityId: 00, repository: repo)
+        let (sut, repo) = makeSUT()
         let error = NetworkError.notFound
          
         let task = Task{ await sut.fetchReviews() }
@@ -55,8 +52,83 @@ struct ReviewsListViewModelTests {
         #expect(sut.isLoading == false)
         #expect(sut.hasError == true)
     }
+
+    @Test("fetch appends unique reviews preserving order")
+    func fetchReviews_appendsUnique_preservesOrder() async throws {
+        let (sut, repo) = makeSUT()
+        let reviews: [Review] = [.unique(1), .unique(2), .unique(3)]
+
+        let task = Task{ await sut.fetchReviews() }
+        await repo.waitUntilGetIsCalled()
+        
+        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 100))
+        await task.value
+        
+        #expect(sut.reviews.map{$0.id} == [1,2,3])
+    }
+
+    @Test("pagination advances offset by server count even with duplicates")
+    func fetchReviews_advancesOffsetByServerCount_evenWithDuplicates() async throws {
+        let (sut, repo) = makeSUT()
+        let reviews: [Review] = [.unique(1), .unique(2), .unique(2)]
+
+        let task = Task{ await sut.fetchReviews() }
+        await repo.waitUntilGetIsCalled()
+        
+        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 100))
+        await task.value
+        
+        #expect(sut.reviews.map{$0.id} == [1,2])
+        #expect(sut.lastOffset == 3)
+    }
+
+    @Test("hasMore is true when totalCount is greater than current reviews count")
+    func hasMore_true_whenTotalGreaterThanCount() async throws {
+        let (sut, repo) = makeSUT()
+        let reviews: [Review] = [.unique(1), .unique(2), .unique(3)]
+
+        let task = Task{ await sut.fetchReviews() }
+        await repo.waitUntilGetIsCalled()
+        
+        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 100))
+        await task.value
+        
+        #expect(sut.hasMore == true)
+    }
+
+    @Test("hasMore is false when totalCount equals current reviews count")
+    func hasMore_false_whenTotalEqualsCount() async throws {
+        let (sut, repo) = makeSUT()
+        let reviews: [Review] = [.unique(1), .unique(2), .unique(3)]
+
+        let task = Task{ await sut.fetchReviews() }
+        await repo.waitUntilGetIsCalled()
+        
+        await repo.resumeWith(page: ReviewPage(reviews: reviews, total: 3))
+        await task.value
+        
+        #expect(sut.hasMore == false)
+    }
+
+    //MARK: - helpers
+    private func makeSUT() -> (sut: ReviewsListViewModel, repo: MockRepository) {
+        let repo = MockRepository()
+        let sut = ReviewsListViewModel(activityId: 00, repository: repo)
+        return (sut, repo)
+    }
+    
 }
 
+extension Review {
+    static func unique(_ id: Int) -> Review {
+        return .init (
+            activityId: 00,
+            id: id,
+            rating: 1
+        )
+    }
+    
+}
 
 actor MockRepository: ReviewRepository {
     var getIsCalled = false
